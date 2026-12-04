@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1a14">
+<title>Cadet sign-in</title>
+<style>
+:root{--bg:#0e1a14;--card:#16261d;--line:#2a4034;--ink:#eaf2ec;--mut:#8fa89a;--ok:#4cd68a;--late:#f0b429;--bad:#ff6b5e;--brass:#d9b25f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,"Roboto",sans-serif}
+body{padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px);max-width:560px;margin:0 auto}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2}
+nav button{flex:1;padding:12px 0;border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:10px;font:inherit;font-weight:600}
+nav button.on{background:var(--brass);color:#1b1608;border-color:var(--brass)}
+section{display:none}section.on{display:block}
+h2{font-size:18px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.big{width:100%;padding:18px;font:inherit;font-size:20px;font-weight:700;border-radius:12px;border:0;background:var(--brass);color:#1b1608}
+.big.stop{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.sm{padding:10px 14px;font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.pri{background:var(--brass);color:#1b1608;border-color:var(--brass);font-weight:700}
+button.del{color:var(--bad)}
+#msg{min-height:120px;border-radius:14px;padding:16px;margin:12px 0;border:2px dashed var(--line);color:var(--mut);font-size:26px;font-weight:700;display:flex;flex-direction:column;justify-content:center}
+#msg small{font-size:16px;font-weight:400;margin-top:4px}
+#msg.ok{border:2px solid var(--ok);color:var(--ok)}#msg.late{border:2px solid var(--late);color:var(--late)}#msg.bad{border:2px solid var(--bad);color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:30px}.stats span{font-size:13px;color:var(--mut)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+li:last-child{border:0}li .t{color:var(--mut);font-size:15px}li.late .t{color:var(--late)}
+input,select,textarea{width:100%;padding:14px;font:inherit;border-radius:10px;border:1px solid var(--line);background:#0b140f;color:var(--ink);margin:4px 0 8px}
+label{font-size:14px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.warn{background:#3a1f1b;border:1px solid var(--bad);color:var(--ink);border-radius:10px;padding:10px;margin:10px 0}
+pre{white-space:pre-wrap;word-break:break-word;font-size:13px;background:#0b140f;padding:10px;border-radius:10px;max-height:260px;overflow:auto}
+.hint{color:var(--mut);font-size:14px}
+:focus-visible{outline:3px solid var(--late);outline-offset:2px}
+</style></head><body>
+<nav>
+<button data-t="sign" class="on">Sign in</button>
+<button data-t="roster">Roster</button>
+<button data-t="export">Export</button>
+</nav>
+<div id="nonfc" class="warn" hidden>This browser can't read NFC tags. Open this page in Chrome on Android, with NFC turned on.</div>
+
+<section id="sign" class="on">
+  <button class="big" id="scanbtn">Start scanning</button>
+  <div id="msg" role="status">Tap Start, then hold a sleeve tag to the back of the phone.</div>
+  <div class="card stats">
+    <div><b id="nin">0</b><span>in</span></div>
+    <div><b id="ntot">0</b><span>roster</span></div>
+    <div><b id="nlate">0</b><span>late</span></div>
+    <div><b id="navg">–</b><span>sec each</span></div>
+  </div>
+  <h2>Signed in</h2>
+  <div class="card"><ul id="log"></ul><div id="logempty" class="hint">Nobody yet.</div></div>
+  <h2>Tag not working?</h2>
+  <div class="card">
+    <label for="man">Sign in by name</label>
+    <div class="row"><select id="man"></select><button class="sm pri" id="manbtn" style="flex:0 0 auto">Sign in</button></div>
+    <div class="hint">Marked "manual" in the export.</div>
+  </div>
+  <button class="sm del" id="newsess">New session (clear sign-ins)</button>
+</section>
+
+<section id="roster">
+  <h2>Add a cadet</h2>
+  <div class="card">
+    <label for="nm">Name</label>
+    <input id="nm" autocomplete="off" placeholder="Cadet name">
+    <label>Tag</label>
+    <div class="row"><div id="tagshow" class="hint">No tag scanned</div><button class="sm" id="enrollbtn" style="flex:0 0 auto">Scan tag</button></div>
+    <button class="big" id="addbtn" style="margin-top:10px;font-size:18px;padding:14px">Add cadet</button>
+    <div id="rmsg" class="hint" style="margin-top:8px"></div>
+  </div>
+  <h2>Roster</h2>
+  <div class="card"><ul id="rlist"></ul><div id="rempty" class="hint">No cadets yet.</div></div>
+  <h2>Late after</h2>
+  <div class="card"><input type="time" id="cut"></div>
+</section>
+
+<section id="export">
+  <h2>Save encrypted file</h2>
+  <div class="card">
+    <label for="pw">Password</label>
+    <input type="password" id="pw" autocomplete="new-password">
+    <label for="pw2">Confirm password</label>
+    <input type="password" id="pw2" autocomplete="new-password">
+    <div class="row"><button class="sm pri" id="dl">Save file</button><button class="sm" id="sh">Share</button></div>
+    <div id="emsg" class="hint" style="margin-top:8px"></div>
+    <div class="hint">Lose the password and the file can't be opened. Nobody can recover it.</div>
+  </div>
+  <h2>Open an encrypted file</h2>
+  <div class="card">
+    <input type="file" id="ef">
+    <label for="dpw">Password</label>
+    <input type="password" id="dpw" autocomplete="off">
+    <button class="sm pri" id="dec">Open</button>
+    <pre id="out" hidden></pre>
+    <button class="sm" id="cp" hidden>Copy as CSV text</button>
+  </div>
+</section>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var db={cadets:[],log:[],cut:"18:30"};
+try{var s0=localStorage.getItem("cadetdb");if(s0){db=JSON.parse(s0)}}catch(e){}
+function save(){try{localStorage.setItem("cadetdb",JSON.stringify(db))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function pad(n){return(n<10?"0":"")+n}
+function nowT(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}
+function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function isLate(){var d=new Date(),c=db.cut.split(":");return d.getHours()*60+d.getMinutes()>(+c[0])*60+(+c[1])}
+
+/* tabs */
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){
+  document.querySelectorAll("nav button").forEach(function(x){x.classList.toggle("on",x===b)});
+  document.querySelectorAll("section").forEach(function(x){x.classList.toggle("on",x.id===b.dataset.t)});
+  enrolling=false;$("enrollbtn").textContent="Scan tag";
+}});
+
+/* feedback */
+var actx=null;
+function beep(ok){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();var o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?880:220;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.12:.3))}catch(e){}}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function flash(cls,main,sub){var m=$("msg");m.className=cls;m.innerHTML=esc(main)+(sub?"<small>"+esc(sub)+"</small>":"");}
+
+/* NFC */
+var ctrl=null,scanning=false,enrolling=false,pendingTag="",lastRead={tag:"",t:0},wake=null;
+if(!("NDEFReader" in window)){$("nonfc").hidden=false}
+function updScan(){var b=$("scanbtn");b.textContent=scanning?"Scanning – tap to stop":"Start scanning";b.classList.toggle("stop",scanning)}
+async function startScan(){
+  if(scanning)return true;
+  if(!("NDEFReader" in window)){flash("bad","No NFC support","Use Chrome on Android.");return false}
+  try{
+    var r=new NDEFReader();ctrl=new AbortController();
+    await r.scan({signal:ctrl.signal});
+    r.onreading=onTag;
+    r.onreadingerror=function(){flash("bad","Couldn't read tag","Hold it flat on the back of the phone, near the top.");beep(false)};
+    scanning=true;updScan();
+    try{wake=await navigator.wakeLock.request("screen")}catch(e){}
+    return true;
+  }catch(e){flash("bad","NFC unavailable","Turn NFC on in Settings and allow it for this page.");return false}
+}
+function stopScan(){if(ctrl)ctrl.abort();scanning=false;updScan();try{wake&&wake.release()}catch(e){}}
+document.addEventListener("visibilitychange",async function(){if(scanning&&document.visibilityState==="visible"){try{wake=await navigator.wakeLock.request("screen")}catch(e){}}});
+$("scanbtn").onclick=function(){scanning?stopScan():startScan()};
+
+function onTag(e){
+  if(writing)return;
+  var tag=(e.serialNumber||"").toUpperCase();
+  if(!tag){flash("bad","Tag has no serial","Try another tag.");return}
+  var n=Date.now();
+  if(tag===lastRead.tag&&n-lastRead.t<1500)return;
+  lastRead={tag:tag,t:n};
+  if(enrolling){
+    var dup=db.cadets.find(function(c){return c.tag===tag});
+    if(dup){$("rmsg").textContent="That tag already belongs to "+dup.name+".";beep(false);buzz(200);return}
+    pendingTag=tag;enrolling=false;$("enrollbtn").textContent="Scan tag";
+    $("tagshow").textContent="Tag ready ("+tag.slice(-5)+")";$("rmsg").textContent="";beep(true);buzz(60);return;
+  }
+  var c=null,tagName="";
+  try{(e.message.records||[]).forEach(function(r){
+    if(r.recordType!=="text")return;
+    var t=new TextDecoder(r.encoding||"utf-8").decode(r.data);
+    if(t.indexOf("CDT:")!==0)return;
+    var p=t.slice(4),i=p.indexOf("|"),id=i<0?p:p.slice(0,i);
+    tagName=i<0?"":p.slice(i+1);
+    c=db.cadets.find(function(x){return x.id===id})||c;
+  })}catch(err){}
+  if(!c)c=db.cadets.find(function(x){return x.tag===tag});
+  if(!c){flash("bad",tagName||"Unknown tag","Not on the roster. Add the cadet under Roster.");beep(false);buzz([100,60,100]);return}
+  signIn(c,"tag");
+}
+
+/* write a cadet's ID onto a blank or old tag */
+var writing=false;
+async function writeTag(c,btn){
+  if(!("NDEFReader" in window)){$("rmsg").textContent="Writing needs Chrome on Android.";return}
+  writing=true;btn.textContent="Hold tag to phone…";
+  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  try{
+    await new NDEFReader().write({records:[{recordType:"text",data:"CDT:"+c.id+"|"+c.name}]},{overwrite:true,signal:ac.signal});
+    c.written=true;save();beep(true);buzz(80);
+    $("rmsg").textContent="Wrote "+c.name+" to the tag. Label it now.";
+  }catch(err){
+    beep(false);$("rmsg").textContent="Write failed or timed out. Hold the tag flat on the back of the phone and try again.";
+  }
+  clearTimeout(to);writing=false;render();
+}
+
+/* sign in */
+function signIn(c,method){
+  if(db.log.some(function(x){return x.id===c.id})){flash("bad",c.name,"Already signed in.");beep(false);buzz([100,60,100]);return}
+  var late=isLate(),t=nowT();
+  db.log.push({id:c.id,name:c.name,time:t,late:late,method:method,ts:Date.now()});
+  save();
+  flash(late?"late":"ok",c.name,"Signed in "+t+(late?" – late":""));
+  beep(true);buzz(late?[60,40,60]:60);render();
+}
+$("manbtn").onclick=function(){var c=db.cadets.find(function(x){return x.id===$("man").value});if(c)signIn(c,"manual")};
+$("newsess").onclick=function(){if(confirm("Clear all of today's sign-ins? Export first if you need them.")){db.log=[];save();flash("","Cleared.","");render()}};
+
+/* roster */
+$("enrollbtn").onclick=async function(){
+  if(enrolling){enrolling=false;this.textContent="Scan tag";return}
+  if(await startScan()){enrolling=true;this.textContent="Hold tag to phone… (cancel)";$("rmsg").textContent=""}
+};
+$("addbtn").onclick=function(){
+  var nm=$("nm").value.trim();
+  if(!nm){$("rmsg").textContent="Enter a name first.";return}
+  db.cadets.push({id:uid(),name:nm,tag:pendingTag});
+  $("nm").value="";pendingTag="";$("tagshow").textContent="No tag scanned";$("rmsg").textContent=nm+" added.";
+  save();render();
+};
+$("cut").onchange=function(){db.cut=this.value||"18:30";save()};
+
+/* draw */
+function render(){
+  $("cut").value=db.cut;
+  $("nin").textContent=db.log.length;$("ntot").textContent=db.cadets.length;
+  $("nlate").textContent=db.log.filter(function(x){return x.late}).length;
+  var a="–";if(db.log.length>1){var s=0;for(var i=1;i<db.log.length;i++)s+=Math.min(db.log[i].ts-db.log[i-1].ts,30000);a=(s/(db.log.length-1)/1000).toFixed(1)}
+  $("navg").textContent=a;
+  $("log").innerHTML=db.log.slice().reverse().map(function(x){return'<li class="'+(x.late?"late":"")+'"><span>'+esc(x.name)+'</span><span class="t">'+x.time+(x.late?" late":"")+(x.method==="manual"?" · manual":"")+"</span></li>"}).join("");
+  $("logempty").hidden=db.log.length>0;
+  var out=db.cadets.filter(function(c){return!db.log.some(function(x){return x.id===c.id})});
+  $("man").innerHTML=out.length?out.map(function(c){return'<option value="'+c.id+'">'+esc(c.name)+"</option>"}).join(""):'<option value="">Everyone is in</option>';
+  $("rlist").innerHTML=db.cadets.map(function(c){return'<li><span>'+esc(c.name)+'<br><span class="t">'+(c.written?"tag written":(c.tag?"serial …"+c.tag.slice(-5):"no tag"))+'</span></span><span><button class="sm pri" data-w="'+c.id+'">'+(c.written?"Rewrite":"Write tag")+'</button> <button class="sm del" data-d="'+c.id+'">✕</button></span></li>'}).join("");
+  $("rempty").hidden=db.cadets.length>0;
+  document.querySelectorAll("[data-w]").forEach(function(b){b.onclick=function(){var c=db.cadets.find(function(x){return x.id===b.dataset.w});if(c&&!writing)writeTag(c,b)}});
+  document.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){if(confirm("Remove this cadet?")){db.cadets=db.cadets.filter(function(c){return c.id!==b.dataset.d});db.log=db.log.filter(function(x){return x.id!==b.dataset.d});save();render()}}});
+}
+
+/* CSV */
+function cell(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}
+function csv(){
+  var d=today(),rows=["date,name,time,status,method"];
+  db.log.forEach(function(x){rows.push([d,x.name,x.time,x.late?"late":"on time",x.method].map(cell).join(","))});
+  db.cadets.forEach(function(c){if(!db.log.some(function(x){return x.id===c.id}))rows.push([d,c.name,"","absent",""].map(cell).join(","))});
+  return rows.join("\n");
+}
+
+/* encryption: PBKDF2 -> AES-GCM. File = "CDT1" + salt(16) + iv(12) + ciphertext */
+var TE=new TextEncoder(),TD=new TextDecoder();
+async function mkKey(pw,salt,use){var km=await crypto.subtle.importKey("raw",TE.encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:250000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,[use])}
+async function encrypt(text,pw){
+  var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},await mkKey(pw,salt,"encrypt"),TE.encode(text)));
+  var out=new Uint8Array(32+ct.length);out.set(TE.encode("CDT1"),0);out.set(salt,4);out.set(iv,20);out.set(ct,32);return out;
+}
+async function decrypt(buf,pw){
+  var b=new Uint8Array(buf);
+  if(b.length<33||TD.decode(b.slice(0,4))!=="CDT1")throw new Error("format");
+  return TD.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(20,32)},await mkKey(pw,b.slice(4,20),"decrypt"),b.slice(32)));
+}
+async function makeFile(){
+  var p=$("pw").value;
+  if(p.length<6){$("emsg").textContent="Use at least 6 characters.";return null}
+  if(p!==$("pw2").value){$("emsg").textContent="Passwords don't match.";return null}
+  if(!db.cadets.length){$("emsg").textContent="Nothing to export yet.";return null}
+  $("emsg").textContent="Encrypting…";
+  var data=await encrypt(csv(),p);
+  return new File([data],"attendance-"+today()+".cadet",{type:"application/octet-stream"});
+}
+$("dl").onclick=async function(){
+  var f=await makeFile();if(!f)return;
+  var a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+  $("emsg").textContent="Saved "+f.name+" to Downloads.";
+};
+$("sh").onclick=async function(){
+  var f=await makeFile();if(!f)return;
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});$("emsg").textContent="Shared."}else{$("emsg").textContent="Sharing isn't supported here. Use Save file."}}catch(e){$("emsg").textContent="Share cancelled."}
+};
+$("dec").onclick=async function(){
+  var f=$("ef").files[0];if(!f){$("out").hidden=false;$("out").textContent="Choose a .cadet file first.";return}
+  try{var t=await decrypt(await f.arrayBuffer(),$("dpw").value);$("out").textContent=t;$("cp").hidden=false}
+  catch(e){$("out").textContent="Wrong password, or not a valid file.";$("cp").hidden=true}
+  $("out").hidden=false;
+};
+$("cp").onclick=function(){try{navigator.clipboard.writeText($("out").textContent);this.textContent="Copied"}catch(e){}};
+
+render();updScan();
+</script></body></html>
