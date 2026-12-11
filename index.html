@@ -12,7 +12,7 @@
   /* Theme variables: shared colors are overridden below for dark-mode browsers. */
   :root{
     --bg:#efede9;--card:#fbfaf8;--line:#d9d5ce;--ink:#2a2826;
-    --mut:#7a766f;--ok:#3d7a58;--late:#a8731a;--bad:#b0443a;
+    --mut:#7a766f;--ok:#3d7a58;--late:#b20909;--bad:#b20909;
     --accent:#3b3936;--onaccent:#f6f4f0;--field:#fff;--warnbg:#f6e6e3
   }
 
@@ -20,7 +20,7 @@
   @media (prefers-color-scheme:dark){
     :root{
       --bg:#1d1c1a;--card:#272624;--line:#3a3834;--ink:#ece9e4;
-      --mut:#9b968e;--ok:#6fbf93;--late:#d9a64a;--bad:#e8776b;
+      --mut:#9b968e;--ok:#6fbf93;--late:#f70d0d;--bad:#f70d0d;
       --accent:#d8d3ca;--onaccent:#1d1c1a;--field:#1d1c1a;--warnbg:#3a2522
     }
   }
@@ -63,7 +63,7 @@
   label{font-size:14px;color:var(--mut)}
   .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
 
-  /* Warnings, raw output, helper text, and manager-code dialog. */
+  /* Warnings, raw output, helper text, and Admin-code dialog. */
   .warn{background:var(--warnbg);border:1px solid var(--bad);color:var(--ink);border-radius:10px;padding:10px;margin:10px 0}
   pre{white-space:pre-wrap;word-break:break-word;font-size:13px;background:var(--field);padding:10px;border-radius:10px;max-height:260px;overflow:auto}
   .hint{color:var(--mut);font-size:14px}
@@ -111,7 +111,7 @@
         <select id="man"></select>
         <button class="sm pri" id="manbtn" style="flex:0 0 auto">Sign in</button>
       </div>
-      <div class="hint">Marked "manual" in the export.</div>
+      <div class="hint">Marked as "manual" in the export to prevent unauthorized signing.</div>
     </div>
 
     <button class="sm del" id="newsess">New session (clear sign-ins)</button>
@@ -137,7 +137,7 @@
     <h2>Roster</h2>
     <div class="card">
       <ul id="rlist"></ul>
-      <div id="rempty" class="hint">No cadets yet.</div>
+      <div id="rempty" class="hint">No cadets defined.</div>
     </div>
 
     <h2>Late after</h2>
@@ -146,7 +146,7 @@
 
   <!-- Export and import: encrypted CSV attendance files. -->
   <section id="export">
-    <h2>Manager code</h2>
+    <h2>Admin code</h2>
     <div class="card">
       <div id="codestate" class="hint" style="margin-bottom:8px"></div>
       <label for="c1">New code (6+ characters)</label>
@@ -165,13 +165,13 @@
         <button class="sm" id="sh">Share</button>
       </div>
       <div id="emsg" class="hint" style="margin-top:8px"></div>
-      <div class="hint">The file is encrypted with the manager code.</div>
+      <div class="hint">The file is encrypted with an Admin code.</div>
     </div>
 
     <h2>Open an encrypted file</h2>
     <div class="card">
       <input type="file" id="ef">
-      <label for="dpw">Manager code that file was saved with</label>
+      <label for="dpw">Enter Admin code that file was saved with</label>
       <input type="password" id="dpw" autocomplete="off">
       <button class="sm pri" id="dec">Open</button>
       <pre id="out" hidden></pre>
@@ -182,7 +182,7 @@
   <!-- Reusable password dialog used for protected actions. -->
   <dialog id="dlg">
     <div id="dtitle"></div>
-    <input type="password" id="dcode" autocomplete="off" aria-label="Manager code">
+    <input type="password" id="dcode" autocomplete="off" aria-label="Admin code">
     <div id="derr" class="hint" style="min-height:20px"></div>
     <div class="row">
       <button class="sm" id="dno">Cancel</button>
@@ -228,12 +228,12 @@
   /* Clear in-memory protection and exported/decryption state. */
   function lock(){unlocked=false;sessionCode=null;$("out").hidden=true;$("out").textContent="";$("cp").hidden=true;$("dpw").value="";$("c1").value="";$("c2").value=""}
 
-  /* Navigation asks for the manager code when protected tabs are opened. */
+  /* Navigation asks for the Admin code when protected tabs are opened. */
   document.querySelectorAll("nav button").forEach(function(b){b.onclick=async function(){
     var t=b.dataset.t;
-    if(t=== "roster"&&!getCode()){showTab("export");$("cmsg").textContent="Set a manager code first. The Roster opens once a code exists.";return}
+    if(t=== "roster"&&!getCode()){showTab("export");$("cmsg").textContent="Set an Admin code first. The Roster opens once a code exists.";return}
     if(t!== "sign"&&getCode()&&!unlocked){
-      var c=await askCode("Manager code to open "+(t=== "roster"?"Roster":"Export"));
+      var c=await askCode("Admin code to open "+(t=== "roster"?"Roster":"Export"));
       if(c===null)return;
       unlocked=true;sessionCode=c;
     }
@@ -340,16 +340,16 @@
     beep(true);buzz(late?[60,40,60]:60);render();
   }
 
-  /* Manual sign-in requires manager authorization. */
+  /* Manual sign-in requires Admin authorization. */
   $("manbtn").onclick=async function(){
     var c=db.cadets.find(function(x){return x.id===$("man").value});if(!c)return;
-    var code=await requireCode("Manager code to sign in by hand");if(code===null)return;
+    var code=await requireCode("Admin code to sign in by hand");if(code===null)return;
     signIn(c,"manual");
   };
 
   /* Clear only the sign-in log; preserve the roster and cutoff. */
   $("newsess").onclick=async function(){
-    var code=await requireCode("Manager code to clear sign-ins");if(code===null)return;
+    var code=await requireCode("Admin code to clear sign-ins");if(code===null)return;
     if(confirm("Clear all of today's sign-ins? Export first if you need them.")){db.log=[];save();flash("","Cleared.","");render()}
   };
 
@@ -418,7 +418,7 @@
     return TD.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(20,32)},await mkKey(pw,b.slice(4,20),"decrypt"),b.slice(32)));
   }
 
-  /* Manager-code protection: only a salted PBKDF2 hash is stored locally. */
+  /* Admin-code protection: only a salted PBKDF2 hash is stored locally. */
   function getCode(){try{return JSON.parse(localStorage.getItem("cadetcode"))}catch(e){return null}}
   function b64(u){var t="";u.forEach(function(x){t+=String.fromCharCode(x)});return btoa(t)}
   function unb64(t){return Uint8Array.from(atob(t),function(c){return c.charCodeAt(0)})}
@@ -433,7 +433,7 @@
   function noteFail(){try{var l=JSON.parse(localStorage.getItem("cadetlock")||"{}");l.fails=(l.fails||0)+1;if(l.fails>=3)l.until=Date.now()+30000*Math.min(l.fails-2,10);localStorage.setItem("cadetlock",JSON.stringify(l))}catch(e){}}
   function clearFail(){try{localStorage.removeItem("cadetlock")}catch(e){}}
 
-  /* Reusable manager-code dialog; Enter submits, Escape cancels. */
+  /* Reusable Admin-code dialog; Enter submits, Escape cancels. */
   function askCode(title){
     return new Promise(function(res){
       var d=$("dlg");$("dtitle").textContent=title;$("dcode").value="";$("derr").textContent="";
@@ -454,12 +454,12 @@
 
   /* Require setup of a code before protected operations. */
   async function requireCode(title){
-    if(!getCode()){document.querySelector('nav button[data-t="export"]').click();$("cmsg").textContent="Set a manager code first.";return null}
+    if(!getCode()){document.querySelector('nav button[data-t="export"]').click();$("cmsg").textContent="Set an Admin code first.";return null}
     return askCode(title);
   }
 
-  /* Set or replace the manager code. */
-  function updCode(){ $("codestate").textContent=getCode()?"A manager code is set.":"No manager code yet. Set one to turn on export and manual sign-in." }
+  /* Set or replace the Admin code. */
+  function updCode(){ $("codestate").textContent=getCode()?"an Admin code is set.":"No Admin code yet. Set one to turn on export and manual sign-in." }
   $("setcode").onclick=async function(){
     var a=$("c1").value,b=$("c2").value;
     if(a.length<6){$("cmsg").textContent="Use at least 6 characters.";return}
@@ -475,7 +475,7 @@
   /* Build an encrypted export file from the current CSV. */
   async function makeFile(){
     if(!db.cadets.length){$("emsg").textContent="Nothing to export yet.";return null}
-    if(!sessionCode){$("emsg").textContent="Set a manager code above first.";return null}
+    if(!sessionCode){$("emsg").textContent="Set an Admin code above first.";return null}
     $("emsg").textContent="Encrypting…";
     var data=await encrypt(csv(),sessionCode);
     return new File([data],"attendance-"+today()+".cadet",{type:"application/octet-stream"});
